@@ -13,33 +13,73 @@ jobs:
     # ubuntu-latest can land on kernel 7.0 runners, which break osbuild
     # container-deploy (mount permission denied). See osbuild/osbuild#2579.
     runs-on: ubuntu-24.04
+    env:
+      SOURCE_REGISTRY_HOST: registry.redhat.io
+      IMAGE_BUILDER_REF: registry.redhat.io/rhel10/image-builder:latest
+      SOURCE_CONTAINER_REGISTRY: ghcr.io
+      SOURCE_CONTAINER_IMAGE: "${{ github.actor }}/${{ github.event.repository.name }}"
+      SOURCE_CONTAINER_IMAGE_TAG: "${{ github.ref_name }}"
+      DEST_REGISTRY_HOST: ghcr.io
+    container:
+      image: registry.access.redhat.com/ubi10/ubi
+      options: --privileged
     permissions:
       contents: read
       packages: read
-    env:
-      # Source container image namespace and name (eg: myrepo/myimage)
-      SOURCE_CONTAINER_REGISTRY: "ghcr.io"
-      SOURCE_CONTAINER_IMAGE: "${{ github.actor }}/${{github.event.repository.name}}"
-      SOURCE_CONTAINER_IMAGE_TAG: "${{ github.ref_name }}"
 
     steps:
       - name: Clone the repository
         uses: actions/checkout@v5
 
-      - name: Log in to ghcr.io for bootc source image
-        run: |
-          echo "${{ secrets.GITHUB_TOKEN }}" | sudo podman login ghcr.io \
-            -u "${{ github.actor }}" --password-stdin
+      - name: Get container tools in UBI builder
+        run: dnf -y install podman skopeo
 
+      - name: Configure Podman storage for nested GitHub Actions job container
+        run: |
+          dnf -y install fuse-overlayfs
+          mkdir -p /etc/containers
+          cat > /etc/containers/storage.conf <<'EOF'
+          [storage]
+          driver = "overlay"
+          graphroot = "/var/lib/containers/storage"
+          runroot = "/run/containers/storage"
+
+          [storage.options.overlay]
+          mount_program = "/usr/bin/fuse-overlayfs"
+          EOF
+          podman info -f '{{.Store.GraphDriverName}}'
+
+      - name: Workaround open podman-login action issue
+        env:
+          auth: "{ \"auths\": {} }"
+        run: |
+          mkdir -p $HOME/.docker
+          echo $auth > $HOME/.docker/config.json
+
+      - name: Log in to the RHT terms based registry
+        uses: redhat-actions/podman-login@v2
+        with:
+          registry: ${{ env.SOURCE_REGISTRY_HOST }}
+          username: ${{ secrets.SOURCE_REGISTRY_USER }}
+          password: ${{ secrets.SOURCE_REGISTRY_PASSWORD }}
+          auth_file_path: /run/containers/0/auth.json
+
+      - name: Log in to ghcr.io for bootc source image
+        uses: redhat-actions/podman-login@v2
+        with:
+          registry: ${{ env.DEST_REGISTRY_HOST }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+          auth_file_path: /run/containers/0/auth.json
+
+      # RHEL 10 image-builder (el10 composefs-libs). Do not use ghcr.io/osbuild/image-builder-cli:latest (fc44).
       - name: Build QCOW2 disk image
         uses: osbuild/image-builder-action@main
         with:
           image_type: qcow2
           bootc_ref: "${{ env.SOURCE_CONTAINER_REGISTRY }}/${{ env.SOURCE_CONTAINER_IMAGE }}:${{ env.SOURCE_CONTAINER_IMAGE_TAG }}"
-          # Same as bootc-image-builder --rootfs ext4 (image-builder-cli flag name).
           bootc_default_fs: ext4
-      # Disk layout in config.toml is not passed here; image-builder-action does not
-      # yet expose --blueprint. Use README-buildhost.md for local builds with config.toml.
+          image_builder_ref: ${{ env.IMAGE_BUILDER_REF }}
 
       - name: Stage QCOW2 for container disk build
         run: |
