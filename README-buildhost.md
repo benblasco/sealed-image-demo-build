@@ -43,6 +43,7 @@ podman run \
    registry.redhat.io/rhel9/bootc-image-builder:latest \
    --local \
    --type qcow2 \
+   --rootfs ext4 \
    ghcr.io/benblasco/redhat-image-mode-actions:latest
 ```
 
@@ -59,8 +60,8 @@ podman run \
    registry.redhat.io/rhel9/bootc-image-builder:latest \
    --local \
    --type qcow2 \
+   --rootfs ext4 \
    ghcr.io/benblasco/redhat-image-mode-actions:latest
 ```
-                                                                                                                        69,1          Bot
 
 

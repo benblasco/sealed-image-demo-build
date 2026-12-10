@@ -94,4 +94,4 @@ The main workflow also defines these environment settings:
 
 The main workflow publishes the sealed OCI image. The repository also contains [QCOW2](.github/workflows/build_rhel_qcow2.yml) and [ISO](.github/workflows/build_rhel_iso.yml) helper workflows, plus [local build-host instructions](README-buildhost.md).
 
-These helpers retain settings from the earlier demo: the QCOW2 workflow specifies `bootc_default_fs: xfs`, and [config.toml](config.toml), consumed by the ISO workflow, specifies an XFS root. Adapt those settings to the sealed build's ext4 requirement before using them for deployment. The helper workflows run independently of the main build, so the source image tag must already exist in GHCR before a disk-image build starts.
+These helpers align with the sealed image: the QCOW2 workflow sets `bootc_default_fs: ext4`, and [config.toml](config.toml) uses ext4 for `/` (fs-verity for composefs/UKI). Other logical volumes may remain XFS. The helper workflows run independently of the main build, so the source image tag must already exist in GHCR before a disk-image build starts.

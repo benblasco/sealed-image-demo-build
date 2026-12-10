@@ -36,7 +36,8 @@ jobs:
         with:
           image_type: qcow2
           bootc_ref: "${{ env.SOURCE_CONTAINER_REGISTRY }}/${{ env.SOURCE_CONTAINER_IMAGE }}:${{ env.SOURCE_CONTAINER_IMAGE_TAG }}"
-          bootc_default_fs: xfs
+          # Same as bootc-image-builder --rootfs ext4 (image-builder-cli flag name).
+          bootc_default_fs: ext4
       # Disk layout in config.toml is not passed here; image-builder-action does not
       # yet expose --blueprint. Use README-buildhost.md for local builds with config.toml.
 
