@@ -99,6 +99,8 @@ jobs:
           image: ${{ env.DEST_IMAGE }}
           tags: ${{ env.TAGLIST }}
           containerfiles: ${{ env.CONTAINERFILE }}
+          # OCI manifest format is required for bootc composefs installs (e.g. image-builder qcow2).
+          oci: true
           extra-args: |
             --secret=id=secureboot_key,env=SECUREBOOT_KEY
             --secret=id=secureboot_cert,env=SECUREBOOT_CERT
