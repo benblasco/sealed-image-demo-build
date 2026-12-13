@@ -307,6 +307,7 @@ set -xeuo pipefail
 # uki.dump is the manifest ukify used over bind-mounted penultimate (seal-time rootfs view).
 mkdir -p /out/boot
 /target/usr/bin/bootc container ukify --rootfs /target \
+  --write-dumpfile-to /out/boot/uki.dump \
   --karg rw \
   --karg ${console_kargs} \
   --karg systemd.journald.forward_to_console=1 \
@@ -315,8 +316,7 @@ mkdir -p /out/boot
   --secureboot-private-key /run/secrets/secureboot_key \
   --secureboot-certificate /run/secrets/secureboot_cert \
   --no-sign-kernel \
-  --output /out/uki.efi \
-  --write-dumpfile-to /out/boot/uki.dump
+  --output /out/uki.efi
 ls -lh /out/
 EORUN
 
