@@ -303,9 +303,9 @@ RUN --network=none --mount=type=tmpfs,target=/run --mount=type=tmpfs,target=/tmp
     --mount=type=secret,id=secureboot_key \
     --mount=type=secret,id=secureboot_cert <<EORUN
 set -xeuo pipefail
-# Write the UKI to /out/uki.efi and the dumpfile to /boot/uki.dump
-# The latter is to allow us to inspect/verify the UKI later.
-mkdir -p /out
+# UKI to /out/uki.efi; composefs dump under /out/boot (COPY -> /boot/uki.dump in final image).
+# uki.dump is the manifest ukify used over bind-mounted penultimate (seal-time rootfs view).
+mkdir -p /out/boot
 /target/usr/bin/bootc container ukify --rootfs /target \
   --karg rw \
   --karg ${console_kargs} \
@@ -316,7 +316,7 @@ mkdir -p /out
   --secureboot-certificate /run/secrets/secureboot_cert \
   --no-sign-kernel \
   --output /out/uki.efi \
-  --write-dumpfile-to /boot/uki.dump
+  --write-dumpfile-to /out/boot/uki.dump
 ls -lh /out/
 EORUN
 
@@ -342,6 +342,7 @@ FROM penultimate
 # Add in the signed UKI. bootc's install path auto-selects its composefs
 # bootloader backend (bootctl, not bootupd) when it finds a UKI at exactly
 # /boot/EFI/Linux/*.efi — which is also why we can drop bootupd above.
+# Signed UKI, ESP layout, and seal-time composefs dump (/boot/uki.dump) for post-build diffs.
 COPY --from=sealer /out/boot /boot
 # Required + suggested metadata
 LABEL containers.bootc 1

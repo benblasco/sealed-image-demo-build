@@ -95,3 +95,45 @@ The main workflow also defines these environment settings:
 The main workflow publishes the sealed OCI image. The repository also contains [QCOW2](.github/workflows/build_rhel_qcow2.yml) and [ISO](.github/workflows/build_rhel_iso.yml) helper workflows, plus [local build-host instructions](README-buildhost.md).
 
 These helpers align with the sealed image: the QCOW2 workflow uses `osbuild/image-builder-action` with `registry.redhat.io/rhel10/image-builder` and `bootc_default_fs: ext4`; the ISO workflow uses RHEL 10 `bootc-image-builder` with `--rootfs ext4` (el10 `composefs-libs`, not Fedora `image-builder-cli:latest`). [config.toml](config.toml) uses ext4 for `/`; other logical volumes may remain XFS. The helper workflows run independently of the main build, so the source image tag must already exist in GHCR before a disk-image build starts.
+
+### Debugging composefs digest mismatches
+
+The build embeds a composefs manifest at **`/boot/uki.dump`** (written during `bootc container ukify` over the sealed `penultimate` tree). After pulling a tag from GHCR, compare that seal-time view to what the shipped OCI root looks like when `bootc container compute-composefs-digest` runs on the final image.
+
+Set `IMAGE` to your GHCR reference (for example `ghcr.io/<actor>/sealed-image-demo-build:<sha>`).
+
+```bash
+podman pull "$IMAGE"
+
+mkdir -p ./debug
+podman run --rm "$IMAGE" cat /boot/uki.dump > ./debug/uki.dump
+
+podman run --rm \
+  -v "$PWD/debug:/debug:Z" \
+  "$IMAGE" \
+  bootc container compute-composefs-digest \
+    --write-dumpfile-to /debug/image.dump /
+
+diff -u ./debug/uki.dump ./debug/image.dump | less
+```
+
+Use **`/`** as the filesystem root when generating `image.dump`. The default path `/target` exists only during Containerfile bind mounts, not in a normal `podman run` of the final image; if digest generation fails, confirm the path with `bootc container compute-composefs-digest --help` on the host.
+
+Differences are expected in two cases: the running image includes the UKI under `/boot/EFI/Linux/` (added after seal), and host `podman`/`image-builder` install paths may see overlay xattrs that the bind-mounted build did not ([bootc discussion #1984](https://github.com/bootc-dev/bootc/discussions/1984)).
+
+For a view closer to **QCOW install** (containers-storage), on a host with a recent `bootc` package after `podman pull`:
+
+```bash
+ID="$(podman images --format '{{.ID}}' "$IMAGE" | head -1)"
+bootc container compute-composefs-digest-from-storage \
+  --write-dumpfile-to ./debug/storage.dump "$ID"
+diff -u ./debug/uki.dump ./debug/storage.dump | less
+```
+
+`/boot/uki.dump` is a **debug artifact** and can be large; remove it from the Containerfile when you no longer need install-time diffs.
+
+Verify the dump shipped in a new build:
+
+```bash
+podman run --rm "$IMAGE" test -f /boot/uki.dump && echo OK
+```
