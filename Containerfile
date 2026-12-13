@@ -303,6 +303,8 @@ RUN --network=none --mount=type=tmpfs,target=/run --mount=type=tmpfs,target=/tmp
     --mount=type=secret,id=secureboot_key \
     --mount=type=secret,id=secureboot_cert <<EORUN
 set -xeuo pipefail
+# Write the UKI to /out/uki.efi and the dumpfile to /boot/uki.dump
+# The latter is to allow us to inspect/verify the UKI later.
 mkdir -p /out
 /target/usr/bin/bootc container ukify --rootfs /target \
   --karg rw \
@@ -313,7 +315,8 @@ mkdir -p /out
   --secureboot-private-key /run/secrets/secureboot_key \
   --secureboot-certificate /run/secrets/secureboot_cert \
   --no-sign-kernel \
-  --output /out/uki.efi
+  --output /out/uki.efi \
+  --write-dumpfile-to /boot/uki.dump
 ls -lh /out/
 EORUN
 
