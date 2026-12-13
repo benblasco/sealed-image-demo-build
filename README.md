@@ -98,7 +98,7 @@ These helpers align with the sealed image: the QCOW2 workflow uses `osbuild/imag
 
 ### Debugging composefs digest mismatches
 
-The build embeds a composefs manifest at **`/boot/uki.dump`** (written during `bootc container ukify` over the sealed `penultimate` tree). After pulling a tag from GHCR, compare that seal-time view to what the shipped OCI root looks like when `bootc container compute-composefs-digest` runs on the final image.
+The build embeds a composefs manifest at **`/boot/uki.dump`** (written during `bootc container ukify` over the sealed `penultimate` tree). After pulling a tag from GHCR, compare that seal-time view to how the same tree looks from a **separate mount** or from **containers-storage**.
 
 Set `IMAGE` to your GHCR reference (for example `ghcr.io/<actor>/sealed-image-demo-build:<sha>`).
 
@@ -107,19 +107,28 @@ podman pull "$IMAGE"
 
 mkdir -p ./debug
 podman run --rm "$IMAGE" cat /boot/uki.dump > ./debug/uki.dump
+```
 
-podman run --rm \
-  -v "$PWD/debug:/debug:Z" \
-  "$IMAGE" \
-  bootc container compute-composefs-digest \
-    --write-dumpfile-to /debug/image.dump /
+`bootc container compute-composefs-digest` **cannot use `/` inside `podman run`** (`Cannot operate on active root filesystem`). Rootless **`podman mount`** needs `podman unshare`. After mount, run **`bootc` on the host** against the mount path in that same unshare session — a nested `podman run` uses a different mount namespace and typically fails with `Opening /target: Permission denied`.
+
+Install host `bootc` if needed (`dnf install bootc`). Prefer a version close to the one in the image.
+
+```bash
+export IMAGE DEBUG_DIR="$PWD/debug"   # use an absolute path for DEBUG_DIR
+
+podman unshare bash -ec '
+cid=$(podman create "$IMAGE")
+mnt=$(podman mount "$cid")
+cleanup() { podman umount "$cid" 2>/dev/null; podman rm -f "$cid" 2>/dev/null; }
+trap cleanup EXIT
+bootc container compute-composefs-digest \
+  --write-dumpfile-to "$DEBUG_DIR/image.dump" "$mnt"
+'
 
 diff -u ./debug/uki.dump ./debug/image.dump | less
 ```
 
-Use **`/`** as the filesystem root when generating `image.dump`. The default path `/target` exists only during Containerfile bind mounts, not in a normal `podman run` of the final image; if digest generation fails, confirm the path with `bootc container compute-composefs-digest --help` on the host.
-
-Differences are expected in two cases: the running image includes the UKI under `/boot/EFI/Linux/` (added after seal), and host `podman`/`image-builder` install paths may see overlay xattrs that the bind-mounted build did not ([bootc discussion #1984](https://github.com/bootc-dev/bootc/discussions/1984)).
+Differences are expected in two cases: the mounted tree includes the UKI under `/boot/EFI/Linux/` (added after seal), and host `podman`/`image-builder` install paths may see overlay xattrs that the bind-mounted build did not ([bootc discussion #1984](https://github.com/bootc-dev/bootc/discussions/1984)).
 
 For a view closer to **QCOW install** (containers-storage), on a host with a recent `bootc` package after `podman pull`:
 
