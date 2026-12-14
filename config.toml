@@ -9,7 +9,7 @@ minsize = "20 GiB"
 name = "rootlv"
 mountpoint = "/"
 label = "root"
-fs_type = "xfs"
+fs_type = "ext4"
 minsize = "10 GiB"
 
 [[customizations.disk.partitions.logical_volumes]]

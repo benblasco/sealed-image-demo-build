@@ -115,7 +115,7 @@ jobs:
             -v /etc/pki:/etc/pki:ro \
             -v /etc/rhsm:/etc/rhsm:ro \
             "${{ env.BIB_IMAGE }}" \
-            build --output /output --type iso "$BOOTC_IMAGE"
+            build --output /output --type iso --rootfs ext4 "$BOOTC_IMAGE"
           chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE/output"
           iso="$(find "$GITHUB_WORKSPACE/output" -type f -name '*.iso' -print -quit)"
           if [[ -z "$iso" ]]; then

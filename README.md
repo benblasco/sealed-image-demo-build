@@ -51,4 +51,10 @@ To use this template, the following two secrets need to be created as *Actions s
 
 ## Other resources
 
-This repository is one example of several](https://gitlab.com/redhat/cop/rhel/rhel-image-mode-cicd) for using common Continuous Integration and Continuous Delivery tools to produce image mode for RHEL instances.
+This repository is [one example of several](https://gitlab.com/redhat/cop/rhel/rhel-image-mode-cicd) for using common Continuous Integration and Continuous Delivery tools to produce image mode for RHEL instances.
+
+## Disk images and deployment
+
+The main workflow publishes the sealed OCI image. The repository also contains [QCOW2](.github/workflows/build_rhel_qcow2.yml) and [ISO](.github/workflows/build_rhel_iso.yml) helper workflows, plus [local build-host instructions](README-buildhost.md).
+
+The QCOW2 workflow sets `bootc_default_fs: ext4`, and [config.toml](config.toml) uses ext4 for `/` (fs-verity for composefs/UKI). Other logical volumes may remain XFS. Disk-image workflows run independently of the main build, so the source bootc tag must already exist in GHCR before a QCOW or ISO build starts. After workflow changes that set `oci: true` on the bootc push, rerun the **bootc** workflow so GHCR serves an OCI manifest before building QCOW2.

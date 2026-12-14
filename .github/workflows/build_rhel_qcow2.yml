@@ -17,28 +17,38 @@ jobs:
       contents: read
       packages: read
     env:
-      # Source container image namespace and name (eg: myrepo/myimage)
-      SOURCE_CONTAINER_REGISTRY: "ghcr.io"
-      SOURCE_CONTAINER_IMAGE: "${{ github.actor }}/${{github.event.repository.name}}"
+      SOURCE_REGISTRY_HOST: registry.redhat.io
+      IMAGE_BUILDER_REF: registry.redhat.io/rhel10/image-builder:latest
+      SOURCE_CONTAINER_REGISTRY: ghcr.io
+      SOURCE_CONTAINER_IMAGE: "${{ github.actor }}/${{ github.event.repository.name }}"
       SOURCE_CONTAINER_IMAGE_TAG: "${{ github.ref_name }}"
 
     steps:
       - name: Clone the repository
         uses: actions/checkout@v5
 
+      # image-builder-action calls sudo podman; run on the ubuntu runner (not a job container).
+      - name: Log in to registry.redhat.io for image-builder image
+        env:
+          SOURCE_REGISTRY_USER: ${{ secrets.SOURCE_REGISTRY_USER }}
+          SOURCE_REGISTRY_PASSWORD: ${{ secrets.SOURCE_REGISTRY_PASSWORD }}
+        run: |
+          echo "$SOURCE_REGISTRY_PASSWORD" | sudo podman login "${{ env.SOURCE_REGISTRY_HOST }}" \
+            -u "$SOURCE_REGISTRY_USER" --password-stdin
+
       - name: Log in to ghcr.io for bootc source image
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | sudo podman login ghcr.io \
             -u "${{ github.actor }}" --password-stdin
 
+      # RHEL 10 image-builder (el10 composefs-libs). Do not use ghcr.io/osbuild/image-builder-cli:latest (fc44).
       - name: Build QCOW2 disk image
         uses: osbuild/image-builder-action@main
         with:
           image_type: qcow2
           bootc_ref: "${{ env.SOURCE_CONTAINER_REGISTRY }}/${{ env.SOURCE_CONTAINER_IMAGE }}:${{ env.SOURCE_CONTAINER_IMAGE_TAG }}"
-          bootc_default_fs: xfs
-      # Disk layout in config.toml is not passed here; image-builder-action does not
-      # yet expose --blueprint. Use README-buildhost.md for local builds with config.toml.
+          bootc_default_fs: ext4
+          image_builder_ref: ${{ env.IMAGE_BUILDER_REF }}
 
       - name: Stage QCOW2 for container disk build
         run: |
