@@ -256,8 +256,9 @@ RUN --network=none --mount=type=tmpfs,target=/run --mount=type=tmpfs,target=/tmp
     --mount=type=secret,id=secureboot_key \
     --mount=type=secret,id=secureboot_cert <<EORUN
 set -xeuo pipefail
-mkdir -p /out
+mkdir -p /out/boot
 /target/usr/bin/bootc container ukify --rootfs /target \
+  --write-dumpfile-to /out/boot/uki.dump \
   --karg rw \
   --karg ${console_kargs} \
   --karg systemd.journald.forward_to_console=1 \
