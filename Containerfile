@@ -92,11 +92,15 @@ RPMOSTREE_PRESERVE_TMPDIR=on-fail \
 
 if [ "$build_status" -ne 0 ]; then
     echo '=== Account-file metadata in preserved compose trees ==='
-    find /var/tmp/bootc-debug-cache \
-      \( -name shadow -o -name gshadow \
-         -o -name passwd -o -name group \) \
-      -exec stat -c '%a %u:%g %F %n' {} \; \
-      || true
+    for compose_dir in /var/tmp/rpm-ostree-compose.*; do
+        [ -d "$compose_dir" ] || continue
+        echo "--- $compose_dir ---"
+        find "$compose_dir" \
+          \( -name shadow -o -name gshadow \
+             -o -name passwd -o -name group \) \
+          -exec stat -c '%a %u:%g %F %n' {} \; \
+          || true
+    done
 
     echo '=== Build tool versions ==='
     rpm -q rpm-ostree ostree shadow-utils bubblewrap || true
