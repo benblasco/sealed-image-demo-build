@@ -55,6 +55,6 @@ This repository is [one example of several](https://gitlab.com/redhat/cop/rhel/r
 
 ## Disk images and deployment
 
-The main workflow publishes the sealed OCI image. The repository also contains [QCOW2](.github/workflows/build_rhel_qcow2.yml) and [ISO](.github/workflows/build_rhel_iso.yml) helper workflows, plus [local build-host instructions](README-buildhost.md).
+The main workflow publishes the sealed OCI image. The repository also contains [QCOW2](.github/workflows/build_rhel_qcow2.yml) and [ISO](.github/workflows/build_rhel_iso.yml) helper workflows, plus [local build-host instructions](README-buildhost.md) and [self-hosted RHEL runner instructions](README-self-hosted-runner.md) for the sealed image build.
 
 The QCOW2 workflow sets `bootc_default_fs: ext4`, and [config.toml](config.toml) uses ext4 for `/` (fs-verity for composefs/UKI). Other logical volumes may remain XFS. Disk-image workflows run independently of the main build, so the source bootc tag must already exist in GHCR before a QCOW or ISO build starts. After workflow changes that set `oci: true` on the bootc push, rerun the **bootc** workflow so GHCR serves an OCI manifest before building QCOW2.
