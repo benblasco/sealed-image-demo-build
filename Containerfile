@@ -73,14 +73,13 @@ for i, block in enumerate(blocks):
     (gpgdir / f"RPM-GPG-KEY-redhat-release-{i}").write_text(block + "\n")
 EOF
 
-# Use an rpm-ostree cache directory to work around package installation permission errors. 
-# If build gails, preserve the working files and print diagnostic information to Github actions log
-RUN --mount=type=tmpfs,target=/run --mount=type=tmpfs,target=/tmp <<'EOF'
+# Mount rpm-ostree's cache separately so compose work files don't land in the
+# container's ordinary writable layer. Preserve failed compose files and print
+# diagnostic information when the build fails.
+RUN --mount=type=tmpfs,target=/run \
+    --mount=type=tmpfs,target=/tmp \
+    --mount=type=cache,target=/var/tmp/bootc-debug-cache <<'EOF'
 set -euo pipefail
-
-
-# An explicit cache keeps working files outside the temporary repository.
-mkdir -p /var/tmp/bootc-debug-cache
 
 build_status=0
 RPMOSTREE_PRESERVE_TMPDIR=on-fail \
