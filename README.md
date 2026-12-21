@@ -63,6 +63,8 @@ GitHub supplies `GITHUB_TOKEN` automatically for GHCR authentication. The main w
 
 In **Actions**, select **Build RHEL bootc image with GHA**, choose **Run workflow**, and select the branch to build. Alternatively, pushing any Git tag triggers the workflow. Ordinary branch pushes do not trigger it.
 
+For a manual build on a full RHEL self-hosted runner, use the separate [Build RHEL sealed bootc image on self-hosted RHEL workflow](.github/workflows/build_rhel_bootc_self_hosted.yml) and follow the [runner setup guide](README-self-hosted-runner.md).
+
 The job runs in a privileged UBI 10 container on `ubuntu-latest`. It installs Podman, Buildah, Skopeo, and `fuse-overlayfs`, configures nested container storage, registers for subscription access, builds the image, and pushes it to GHCR. Subscription cleanup uses `if: always()` to attempt unregistration even if an earlier step fails.
 
 The build grants extra capabilities and access to `/dev/fuse`, uses chroot isolation, and relaxes SELinux, seccomp, and AppArmor restrictions for the build step. These settings support the nested containers and bubblewrap operations used to reconstruct the root filesystem.

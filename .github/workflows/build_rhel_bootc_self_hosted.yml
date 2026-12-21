@@ -1,0 +1,106 @@
+name: Build RHEL sealed bootc image on self-hosted RHEL
+
+on:
+  workflow_dispatch:
+
+jobs:
+  rhel-bootc-image-build:
+    name: Build and publish sealed RHEL bootc image
+    runs-on: [self-hosted, linux, x64, rhel10-sealed-builder]
+    permissions:
+      contents: read
+      packages: write
+    env:
+      SOURCE_REGISTRY_HOST: registry.redhat.io
+      SOURCE_REGISTRY_USER: ${{ secrets.SOURCE_REGISTRY_USER }}
+      SOURCE_REGISTRY_PASSWORD: ${{ secrets.SOURCE_REGISTRY_PASSWORD }}
+      CONTAINERFILE: Containerfile
+      DEST_IMAGE: "${{ github.actor }}/${{ github.event.repository.name }}"
+      TAGLIST: latest ${{ github.sha }} ${{ github.ref_name }}
+      DEST_REGISTRY_HOST: ghcr.io
+      DEST_REGISTRY_USER: ${{ github.actor }}
+      DEST_REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - name: Clone the repository
+        uses: actions/checkout@v5
+
+      - name: Verify RHEL runner environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(getenforce)" = Enforcing
+          podman version
+          buildah version
+          bootc --help >/dev/null
+          test -c /dev/fuse
+          test -r /dev/fuse
+          test -w /dev/fuse
+
+      - name: Log in to the RHT terms-based registry
+        uses: redhat-actions/podman-login@v2
+        env:
+          REGISTRY_AUTH_FILE: ${{ runner.temp }}/registry-auth.json
+        with:
+          registry: ${{ env.SOURCE_REGISTRY_HOST }}
+          username: ${{ env.SOURCE_REGISTRY_USER }}
+          password: ${{ env.SOURCE_REGISTRY_PASSWORD }}
+          auth_file_path: ${{ runner.temp }}/registry-auth.json
+
+      - name: Build the sealed bootc image with Buildah
+        id: build-image
+        uses: redhat-actions/buildah-build@v3
+        env:
+          REGISTRY_AUTH_FILE: ${{ runner.temp }}/registry-auth.json
+          SECUREBOOT_KEY: ${{ secrets.SECUREBOOT_KEY }}
+          SECUREBOOT_CERT: ${{ secrets.SECUREBOOT_CERT }}
+        with:
+          image: ${{ env.DEST_IMAGE }}
+          tags: ${{ env.TAGLIST }}
+          containerfiles: ${{ env.CONTAINERFILE }}
+          oci: true
+          extra-args: |
+            --secret=id=secureboot_key,env=SECUREBOOT_KEY
+            --secret=id=secureboot_cert,env=SECUREBOOT_CERT
+            --cap-add=all
+            --security-opt=label=type:container_runtime_t
+            --security-opt=seccomp=unconfined
+            --device /dev/fuse
+            --isolation=chroot
+
+      - name: Verify the sealed UKI matches the image storage tree
+        env:
+          REGISTRY_AUTH_FILE: ${{ runner.temp }}/registry-auth.json
+          IMAGE_REF: ${{ steps.build-image.outputs.image-with-tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          image_ref="$IMAGE_REF"
+          podman image exists "$image_ref"
+          podman run --rm "$image_ref" cat /boot/uki.dump > "$RUNNER_TEMP/uki.dump"
+          image_id="$(podman images --noheading --format '{{.ID}}' "$image_ref" | head -1)"
+          test -n "$image_id"
+          bootc container compute-composefs-digest-from-storage \
+            --write-dumpfile-to "$RUNNER_TEMP/storage.dump" "$image_id"
+          diff -u "$RUNNER_TEMP/uki.dump" "$RUNNER_TEMP/storage.dump"
+          sha256sum "$RUNNER_TEMP/uki.dump" "$RUNNER_TEMP/storage.dump"
+
+      - name: Log in to GitHub Container Registry
+        uses: redhat-actions/podman-login@v2
+        env:
+          REGISTRY_AUTH_FILE: ${{ runner.temp }}/registry-auth.json
+        with:
+          registry: ${{ env.DEST_REGISTRY_HOST }}
+          username: ${{ env.DEST_REGISTRY_USER }}
+          password: ${{ env.DEST_REGISTRY_PASSWORD }}
+          auth_file_path: ${{ runner.temp }}/registry-auth.json
+
+      - name: Push the sealed image to GHCR
+        id: push-to-ghcr
+        uses: redhat-actions/push-to-registry@v3
+        env:
+          REGISTRY_AUTH_FILE: ${{ runner.temp }}/registry-auth.json
+        with:
+          image: ${{ steps.build-image.outputs.image }}
+          tags: ${{ steps.build-image.outputs.tags }}
+          registry: ${{ env.DEST_REGISTRY_HOST }}
