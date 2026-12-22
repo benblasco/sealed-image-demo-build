@@ -38,7 +38,7 @@
 #     --secret id=secureboot_cert,src=keys/db.crt \
 #     -t localhost/sealed-host:latest .
 
-ARG base=registry.redhat.io/rhel10/rhel-bootc:1797832918
+ARG base=registry.redhat.io/rhel10/rhel-bootc:10.3
 # Extra packages to install into the sealed rootfs (space-separated).
 # Example: --build-arg extra_packages="cloud-init" for cloud images.
 ARG extra_packages="vim-enhanced"
