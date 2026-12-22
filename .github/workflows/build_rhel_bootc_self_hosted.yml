@@ -55,6 +55,7 @@ jobs:
           REGISTRY_AUTH_FILE: ${{ runner.temp }}/registry-auth.json
           SECUREBOOT_KEY: ${{ secrets.SECUREBOOT_KEY }}
           SECUREBOOT_CERT: ${{ secrets.SECUREBOOT_CERT }}
+          FLIGHTCTL_CONFIG: ${{ secrets.FLIGHTCTL_CONFIG }}
         with:
           image: ${{ env.DEST_IMAGE }}
           tags: ${{ env.TAGLIST }}
@@ -63,6 +64,7 @@ jobs:
           extra-args: |
             --secret=id=secureboot_key,env=SECUREBOOT_KEY
             --secret=id=secureboot_cert,env=SECUREBOOT_CERT
+            --secret=id=flightctl_config,env=FLIGHTCTL_CONFIG
             --cap-add=all
             --security-opt=label=type:container_runtime_t
             --security-opt=seccomp=unconfined
