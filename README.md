@@ -57,6 +57,7 @@ This repository is [one example of several](https://gitlab.com/redhat/cop/rhel/r
 
 - [Containerfile troubleshooting plan](docs/plans/containerfile-troubleshooting-plan.md) — procedure for isolating Containerfile build failures.
 - [Sealed image root cause report](docs/plans/sealed-image-root-cause-report.md) — findings on the rpm-ostree cache-path failure.
+- [Upstream sealed bootc example](https://github.com/redhat-cop/rhel-bootc-examples/tree/main/sealing) — reference implementation for sealed UKI builds.
 
 ## Disk images and deployment
 
