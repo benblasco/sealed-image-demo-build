@@ -53,6 +53,11 @@ To use this template, the following two secrets need to be created as *Actions s
 
 This repository is [one example of several](https://gitlab.com/redhat/cop/rhel/rhel-image-mode-cicd) for using common Continuous Integration and Continuous Delivery tools to produce image mode for RHEL instances.
 
+## Build investigation
+
+- [Containerfile troubleshooting plan](docs/plans/containerfile-troubleshooting-plan.md) — procedure for isolating Containerfile build failures.
+- [Sealed image root cause report](docs/plans/sealed-image-root-cause-report.md) — findings on the rpm-ostree cache-path failure.
+
 ## Disk images and deployment
 
 For the tested sealed-image build, dispatch [Build RHEL sealed bootc image on self-hosted RHEL](.github/workflows/build_rhel_bootc_self_hosted.yml). It builds and publishes the sealed OCI image, then checks that the UKI dump matches the image storage dump before pushing. The standard [GitHub-hosted bootc workflow](.github/workflows/build_rhel_bootc.yml) remains available for manual and tag-triggered builds, but its [latest tested run](https://github.com/benblasco/sealed-image-demo-build/actions/runs/50968328458) failed during rootfs composition when package scripts could not open `/etc/gshadow` (`Permission denied`). It had `--layers=true`, so that flag did not resolve the hosted-runner failure. See the [self-hosted runner notes](README-self-hosted-runner.md) for the comparison and tested result.
