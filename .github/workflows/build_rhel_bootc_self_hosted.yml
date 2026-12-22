@@ -40,7 +40,7 @@ jobs:
       - name: Log in to the RHT terms-based registry
         uses: redhat-actions/podman-login@v2
         env:
-          HOME: ${{ runner.temp }}/podman-login-home
+          HOME: ${{ runner.temp }}
           REGISTRY_AUTH_FILE: ${{ runner.temp }}/registry-auth.json
         with:
           registry: ${{ env.SOURCE_REGISTRY_HOST }}
@@ -90,7 +90,7 @@ jobs:
       - name: Log in to GitHub Container Registry
         uses: redhat-actions/podman-login@v2
         env:
-          HOME: ${{ runner.temp }}/podman-login-home
+          HOME: ${{ runner.temp }}
           REGISTRY_AUTH_FILE: ${{ runner.temp }}/registry-auth.json
         with:
           registry: ${{ env.DEST_REGISTRY_HOST }}
