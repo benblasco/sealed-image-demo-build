@@ -2,7 +2,7 @@
 
 For this repository's tested sealed-image build, use a full RHEL 10 host or VM with Podman and Buildah installed on the host. The GitHub-hosted workflow runs inside a UBI job container on an Ubuntu runner. Its latest tested run failed during `rpm-ostree compose rootfs`: package scripts could not open `/etc/gshadow` and `groupadd` returned `Permission denied`. The logs show the failure occurred inside rootfs composition, before dump verification.
 
-The self-hosted workflow runs directly on the RHEL host as the runner account. The tested runner was `rhem2`, with the GitHub runner installed as the non-root `bblasco` user. Its workflow run used Buildah 1.45.2 and `--layers=true`, completed rootfs composition, and verified identical UKI and storage dump hashes. The tested run is [GitHub Actions run 50964914641](https://github.com/benblasco/sealed-image-demo-build/actions/runs/50964914641). Keep the cache mount in the Containerfile; it addresses a separate cache-path issue.
+The self-hosted workflow runs directly on the RHEL host as the runner account. The tested runner is `rhem2`, with the GitHub runner installed under `/opt/github-runner/actions-runner` and running as the non-root `bblasco` user. Its workflow used Buildah 1.45.2 and `--layers=true`, completed rootfs composition, and verified identical UKI and storage dump hashes. The latest successful test is [GitHub Actions run 51051391666](https://github.com/benblasco/sealed-image-demo-build/actions/runs/51051391666). Keep the cache mount in the Containerfile; it addresses a separate cache-path issue.
 
 Both the hosted and self-hosted build runs passed `--layers=true`. In this comparison, the hosted run failed before dump verification while the self-hosted RHEL run succeeded and matched the dumps. This supports using the self-hosted RHEL workflow for the sealed bootc build; it does not establish that nested execution is the only possible cause of the hosted compose failure.
 
@@ -34,6 +34,18 @@ Follow GitHub's instructions for adding a Linux x64 self-hosted runner:
 [Add a self-hosted runner to a repository](https://docs.github.com/en/actions/how-tos/manage-runners/self-hosted-runners/add-runners)
 
 In the repository, open **Settings → Actions → Runners → New self-hosted runner**, select Linux and x64, and run the generated download and configuration commands on the RHEL host. Add a custom label such as `rhel10-sealed-builder` during configuration. Install the runner as a `systemd` service and confirm it appears online in the repository's runner settings.
+
+### SELinux and the systemd service
+
+Keep SELinux enforcing. The working runner installation is under `/opt/github-runner/actions-runner`, owned by the non-root `bblasco` account. It uses the default `usr_t` file context; no runner-specific SELinux module, file-context override, or permission changes are required. The service runs directly from this location. Alex Kraker's [RHEL 10 self-hosted runner guide](https://alexkraker.com/blog/gh-runner-rhel/) documents the `/opt` layout and service setup.
+
+Verify the working configuration on the RHEL host:
+
+```bash
+sudo systemctl status actions.runner.benblasco-sealed-image-demo-build.rhem2 --no-pager
+matchpathcon -V /opt/github-runner/actions-runner/runsvc.sh
+getenforce
+```
 
 ## Use the self-hosted workflow
 
