@@ -67,7 +67,6 @@ jobs:
             --security-opt=seccomp=unconfined
             --device /dev/fuse
             --isolation=chroot
-            --layers=true
 
       - name: Verify the sealed UKI matches the image storage tree
         env:
