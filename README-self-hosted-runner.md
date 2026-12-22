@@ -1,8 +1,10 @@
 # Self-hosted RHEL runner for sealed image builds
 
-The sealed bootc build should run on a full RHEL host or VM with Podman and Buildah available on the host. The current workflow runs inside a UBI job container on an Ubuntu GitHub-hosted runner, then starts Buildah and the `rpm-ostree`/Bubblewrap compose process inside that environment. This adds container and mount boundaries around a build that needs FUSE, capabilities, namespaces, and the host's normal RHEL container integration.
+For this repository's tested sealed-image build, use a full RHEL 10 host or VM with Podman and Buildah installed on the host. The GitHub-hosted workflow runs inside a UBI job container on an Ubuntu runner. Its latest tested run failed during `rpm-ostree compose rootfs`: package scripts could not open `/etc/gshadow` and `groupadd` returned `Permission denied`. The logs show the failure occurred inside rootfs composition, before dump verification.
 
-The RHEL runner uses the host environment where the cache-mounted sealed-image build was successfully tested. It removes the extra UBI job-container layer and provides a predictable place to manage Podman storage and `/dev/fuse`. It does not by itself fix every possible `rpm-ostree` compose issue: if the build still reports that `/etc/gshadow` is mode `0000` and cannot be opened by RPM scriptlets, the compose toolchain still needs a fix. Keep the cache mount in the Containerfile; it addresses the separate cache-path failure.
+The self-hosted workflow runs directly on the RHEL host as the runner account. The tested runner was `rhem2`, with the GitHub runner installed as the non-root `bblasco` user. Its workflow run used Buildah 1.45.2 and `--layers=true`, completed rootfs composition, and verified identical UKI and storage dump hashes. The tested run is [GitHub Actions run 50964914641](https://github.com/benblasco/sealed-image-demo-build/actions/runs/50964914641). Keep the cache mount in the Containerfile; it addresses a separate cache-path issue.
+
+Both the hosted and self-hosted build runs passed `--layers=true`. In this comparison, the hosted run failed before dump verification while the self-hosted RHEL run succeeded and matched the dumps. This supports using the self-hosted RHEL workflow for the sealed bootc build; it does not establish that nested execution is the only possible cause of the hosted compose failure.
 
 ## Runner host prerequisites
 
@@ -37,7 +39,7 @@ In the repository, open **Settings → Actions → Runners → New self-hosted r
 
 The separate manual-only workflow is `.github/workflows/build_rhel_bootc_self_hosted.yml`. It targets the `rhel10-sealed-builder` label and publishes to the existing GHCR image with the existing `latest`, commit SHA, and ref-name tags. It compares the UKI dump and storage dump before pushing, and stops the job if they differ. Dispatch it from **Actions → Build RHEL sealed bootc image on self-hosted RHEL → Run workflow**.
 
-The existing GitHub-hosted workflow is unchanged. The self-hosted workflow has no job-level `container:` block, so steps run directly on the RHEL host. Its Buildah action uses the host-installed tools and shares one runner-temp registry auth file across login, build, and push.
+The GitHub-hosted workflow remains available for comparison and tag-triggered builds. The self-hosted workflow has no job-level `container:` block, so steps run directly on the RHEL host. Its Buildah action uses the host-installed tools and shares one runner-temp registry auth file across login, build, and push.
 
 ```yaml
 runs-on: [self-hosted, linux, x64, rhel10-sealed-builder]
